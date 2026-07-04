@@ -142,14 +142,7 @@ class _TodoModuleViewState extends State<_TodoModuleView>
 
   void _onTabChanged() {
     if (!_tabController.indexIsChanging) return;
-    if (widget.visibility.showTaskTypeTabs) {
-      final type = _tabController.index == 0 ? 'self' : 'assigned';
-      context.read<TodoBloc>().add(FilterTodos(taskType: type));
-      return;
-    }
-    final isCompleted =
-        widget.visibility.showCompletedTab ? _tabController.index == 1 : null;
-    context.read<TodoBloc>().add(FilterTodos(isCompleted: isCompleted));
+    _applyFilter(priority: _selectedPriority);
   }
 
   Color get _primary =>
@@ -164,126 +157,133 @@ class _TodoModuleViewState extends State<_TodoModuleView>
       data: themed,
       child: Scaffold(
         backgroundColor: AppPalette.surface,
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: AppPalette.backgroundGradient,
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                _buildHeader(),
-                if (widget.visibility.showSearch) _buildSearchBar(),
-                if (widget.visibility.showFilter) _buildFilterChips(),
-                Expanded(child: _buildBody()),
-              ],
+        body: Stack(
+          children: [
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: AppPalette.backgroundGradient),
+              ),
             ),
-          ),
+            Positioned(
+              top: -80,
+              right: -40,
+              child: _GlowOrb(color: _primary.withValues(alpha: 0.22), size: 220),
+            ),
+            Positioned(
+              top: 180,
+              left: -60,
+              child: _GlowOrb(
+                color: AppPalette.accent.withValues(alpha: 0.14),
+                size: 180,
+              ),
+            ),
+            SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  _buildHeader(),
+                  if (widget.visibility.showSearch) _buildSearchBar(),
+                  if (widget.visibility.showFilter) _buildFilterChips(),
+                  Expanded(child: _buildBody()),
+                ],
+              ),
+            ),
+          ],
         ),
         floatingActionButton: widget.visibility.showAddTask
-            ? _AnimatedFab(
-                onPressed: _showAddSheet,
-                color: _primary,
-              )
+            ? _AnimatedFab(onPressed: _showAddSheet, color: _primary)
             : null,
       ),
     );
   }
 
   Widget _buildHeader() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-      decoration: BoxDecoration(
-        gradient: AppPalette.headerGradient,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: _primary.withValues(alpha: 0.35),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.check_circle_outline_rounded,
-                  color: Colors.white,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.title,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
+                      'Hello 👋',
+                      style: TextStyle(
+                        color: AppPalette.textSecondary.withValues(alpha: 0.9),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    BlocBuilder<TodoBloc, TodoState>(
-                      builder: (context, state) {
-                        final count = switch (state) {
-                          TodoLoaded s => s.todos.length,
-                          TodoUpdating s => s.previousTodos.length,
-                          TodoDeleting s => s.previousTodos.length,
-                          _ => 0,
-                        };
-                        return AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 300),
-                          child: Text(
-                            '$count tasks',
-                            key: ValueKey(count),
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontSize: 13,
-                            ),
-                          ),
-                        );
-                      },
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.title,
+                      style: const TextStyle(
+                        color: AppPalette.textPrimary,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
+                      ),
                     ),
                   ],
                 ),
+              ),
+              BlocBuilder<TodoBloc, TodoState>(
+                builder: (context, state) {
+                  final todos = switch (state) {
+                    TodoLoaded s => s.todos,
+                    TodoUpdating s => s.previousTodos,
+                    TodoDeleting s => s.previousTodos,
+                    _ => <TodoEntity>[],
+                  };
+                  final total = todos.length;
+                  final done = todos.where((t) => t.isCompleted).length;
+                  final progress = total == 0 ? 0.0 : done / total;
+                  return _ProgressRing(
+                    progress: progress,
+                    label: '$done/$total',
+                    color: _primary,
+                  );
+                },
               ),
             ],
           ),
           if (widget.visibility.showTaskTypeTabs ||
               widget.visibility.showCompletedTab) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             Container(
-              height: 40,
+              height: 48,
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
+                color: AppPalette.surfaceElevated,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppPalette.cardBorder),
               ),
               child: TabBar(
                 controller: _tabController,
                 indicator: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
+                  gradient: AppPalette.accentGlow,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _primary.withValues(alpha: 0.35),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
-                labelColor: _primary,
-                unselectedLabelColor: Colors.white.withValues(alpha: 0.8),
+                labelColor: Colors.white,
+                unselectedLabelColor: AppPalette.textSecondary,
                 labelStyle: const TextStyle(
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+                unselectedLabelStyle: const TextStyle(
+                  fontWeight: FontWeight.w500,
                   fontSize: 13,
                 ),
                 tabs: widget.visibility.showTaskTypeTabs
@@ -305,42 +305,45 @@ class _TodoModuleViewState extends State<_TodoModuleView>
 
   Widget _buildSearchBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: _primary.withValues(alpha: _searchExpanded ? 0.15 : 0.06),
-              blurRadius: _searchExpanded ? 16 : 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          color: AppPalette.cardLight,
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: _searchExpanded
-                ? _primary.withValues(alpha: 0.4)
-                : Colors.transparent,
-            width: 1.5,
+                ? _primary.withValues(alpha: 0.55)
+                : AppPalette.cardBorder,
           ),
+          boxShadow: _searchExpanded
+              ? [
+                  BoxShadow(
+                    color: _primary.withValues(alpha: 0.18),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : null,
         ),
         child: TextField(
           controller: _searchController,
           focusNode: _searchFocus,
+          style: const TextStyle(color: AppPalette.textPrimary),
           onTap: () => setState(() => _searchExpanded = true),
           onTapOutside: (_) {
             _searchFocus.unfocus();
             setState(() => _searchExpanded = false);
           },
           decoration: InputDecoration(
-            hintText: 'Search tasks...',
-            hintStyle: TextStyle(color: Colors.grey.shade400),
+            hintText: 'Find a task...',
+            hintStyle: const TextStyle(color: AppPalette.textMuted),
             prefixIcon: Icon(Icons.search_rounded, color: _primary),
             suffixIcon: _searchController.text.isNotEmpty
                 ? IconButton(
                     icon: const Icon(Icons.close_rounded, size: 20),
+                    color: AppPalette.textSecondary,
                     onPressed: () {
                       _searchController.clear();
                       context.read<TodoBloc>().add(const SearchTodos(''));
@@ -359,37 +362,34 @@ class _TodoModuleViewState extends State<_TodoModuleView>
   }
 
   Widget _buildFilterChips() {
-    const priorities = ['low', 'medium', 'high'];
+    const priorities = [
+      (null, 'All', Icons.apps_rounded),
+      ('low', 'Low', Icons.south_rounded),
+      ('medium', 'Med', Icons.remove_rounded),
+      ('high', 'High', Icons.north_rounded),
+    ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
       child: Row(
-        children: [
-          _FilterChip(
-            label: 'All',
-            selected: _selectedPriority == null,
-            color: _primary,
-            onTap: () {
-              setState(() => _selectedPriority = null);
-              _applyFilter(priority: null);
-            },
-          ),
-          ...priorities.map(
-            (p) => Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: _FilterChip(
-                label: p[0].toUpperCase() + p.substring(1),
-                selected: _selectedPriority == p,
-                color: AppPalette.priorityColor(p),
-                onTap: () {
-                  final next = _selectedPriority == p ? null : p;
-                  setState(() => _selectedPriority = next);
-                  _applyFilter(priority: next);
-                },
-              ),
+        children: priorities.map((item) {
+          final value = item.$1;
+          final selected = _selectedPriority == value;
+          final color = value == null ? _primary : AppPalette.priorityColor(value);
+          return Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: _FilterChip(
+              label: item.$2,
+              icon: item.$3,
+              selected: selected,
+              color: color,
+              onTap: () {
+                setState(() => _selectedPriority = selected ? null : value);
+                _applyFilter(priority: selected ? null : value);
+              },
             ),
-          ),
-        ],
+          );
+        }).toList(),
       ),
     );
   }
@@ -400,7 +400,7 @@ class _TodoModuleViewState extends State<_TodoModuleView>
     if (widget.visibility.showTaskTypeTabs) {
       taskType = _tabController.index == 0 ? 'self' : 'assigned';
     } else if (widget.visibility.showCompletedTab) {
-      isCompleted = _tabController.index == 1;
+      isCompleted = _tabController.index == 1 ? true : false;
     }
     context.read<TodoBloc>().add(
           FilterTodos(
@@ -425,7 +425,7 @@ class _TodoModuleViewState extends State<_TodoModuleView>
         if (state is TodoLoaded &&
             state.filterTaskType == null &&
             widget.visibility.showTaskTypeTabs) {
-          context.read<TodoBloc>().add(const FilterTodos(taskType: 'self'));
+          _applyFilter(priority: _selectedPriority);
         }
         if (state is TodoError) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -561,46 +561,59 @@ class _TodoModuleViewState extends State<_TodoModuleView>
 class _FilterChip extends StatelessWidget {
   const _FilterChip({
     required this.label,
+    required this.icon,
     required this.selected,
     required this.color,
     required this.onTap,
   });
 
   final String label;
+  final IconData icon;
   final bool selected;
   final Color color;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOutCubic,
-      child: Material(
-        color: selected ? color : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        elevation: selected ? 2 : 0,
-        shadowColor: color.withValues(alpha: 0.3),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: selected ? color : Colors.grey.shade300,
-              ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? color.withValues(alpha: 0.18) : AppPalette.cardLight,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: selected ? color : AppPalette.cardBorder,
+              width: selected ? 1.4 : 1,
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected ? Colors.white : AppPalette.textSecondary,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                fontSize: 13,
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.25),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: selected ? color : AppPalette.textMuted),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? color : AppPalette.textSecondary,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 13,
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -627,7 +640,7 @@ class _AnimatedFabState extends State<_AnimatedFab>
     super.initState();
     _pulse = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2000),
+      duration: const Duration(milliseconds: 2200),
     )..repeat();
   }
 
@@ -642,21 +655,114 @@ class _AnimatedFabState extends State<_AnimatedFab>
     return AnimatedBuilder(
       animation: _pulse,
       builder: (context, child) {
-        final scale = 1.0 + (_pulse.value < 0.5 ? _pulse.value * 0.04 : 0.0);
-        return Transform.scale(scale: scale, child: child);
+        final glow = 0.25 + (_pulse.value < 0.5 ? _pulse.value : 1 - _pulse.value) * 0.2;
+        return Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: [
+              BoxShadow(
+                color: widget.color.withValues(alpha: glow),
+                blurRadius: 22,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: child,
+        );
       },
       child: FloatingActionButton.extended(
         onPressed: widget.onPressed,
         backgroundColor: widget.color,
-        elevation: 6,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         icon: const Icon(Icons.add_rounded, color: Colors.white),
         label: const Text(
-          'Add Task',
+          'New Task',
           style: TextStyle(
             color: Colors.white,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.2,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _GlowOrb extends StatelessWidget {
+  const _GlowOrb({required this.color, required this.size});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [color, color.withValues(alpha: 0)],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProgressRing extends StatelessWidget {
+  const _ProgressRing({
+    required this.progress,
+    required this.label,
+    required this.color,
+  });
+
+  final double progress;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 64,
+      height: 64,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppPalette.cardLight,
+        border: Border.all(color: AppPalette.cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.2),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox(
+            width: 48,
+            height: 48,
+            child: CircularProgressIndicator(
+              value: progress.clamp(0.0, 1.0),
+              strokeWidth: 4.5,
+              backgroundColor: AppPalette.cardBorder,
+              color: color,
+              strokeCap: StrokeCap.round,
+            ),
+          ),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppPalette.textPrimary,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -679,13 +785,14 @@ class _ErrorView extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEE2E2),
+                color: const Color(0xFF3F1D24),
                 shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFF7F1D1D)),
               ),
               child: const Icon(
                 Icons.cloud_off_rounded,
                 size: 48,
-                color: Color(0xFFEF4444),
+                color: Color(0xFFFF6B6B),
               ),
             ),
             const SizedBox(height: 20),
@@ -697,6 +804,9 @@ class _ErrorView extends StatelessWidget {
             const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: onRetry,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppPalette.primary,
+              ),
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('Retry'),
             ),

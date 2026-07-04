@@ -138,17 +138,12 @@ class TodoBloc extends Bloc<TodoEvent, TodoState> {
   ) async {
     final current = state;
     if (current is TodoLoaded) {
-      final query = event.query.toLowerCase();
-      final filtered = query.isEmpty
-          ? _allTodos
-          : _allTodos
-              .where(
-                (t) =>
-                    t.title.toLowerCase().contains(query) ||
-                    (t.description?.toLowerCase().contains(query) ?? false) ||
-                    (t.assignedToName?.toLowerCase().contains(query) ?? false),
-              )
-              .toList();
+      final filtered = _applyFilters(
+        isCompleted: current.filterCompleted,
+        priority: current.filterPriority,
+        taskType: current.filterTaskType,
+        searchQuery: event.query,
+      );
       emit(
         current.copyWith(
           todos: filtered,
@@ -162,21 +157,19 @@ class TodoBloc extends Bloc<TodoEvent, TodoState> {
     FilterTodos event,
     Emitter<TodoState> emit,
   ) async {
-    var filtered = List<TodoEntity>.from(_allTodos);
-
-    if (event.isCompleted != null) {
-      filtered =
-          filtered.where((t) => t.isCompleted == event.isCompleted).toList();
-    }
-    if (event.priority != null) {
-      filtered = filtered.where((t) => t.priority == event.priority).toList();
-    }
-    if (event.taskType != null) {
-      filtered =
-          filtered.where((t) => t.taskType.value == event.taskType).toList();
-    }
+    final filtered = _applyFilters(
+      isCompleted: event.isCompleted,
+      priority: event.priority,
+      taskType: event.taskType,
+      searchQuery: state is TodoLoaded ? (state as TodoLoaded).searchQuery : '',
+    );
 
     final current = state;
+    if (filtered.isEmpty) {
+      emit(const TodoEmpty());
+      return;
+    }
+
     if (current is TodoLoaded) {
       emit(
         current.copyWith(
@@ -184,10 +177,11 @@ class TodoBloc extends Bloc<TodoEvent, TodoState> {
           filterCompleted: event.isCompleted,
           filterPriority: event.priority,
           filterTaskType: event.taskType,
+          clearFilterCompleted: event.isCompleted == null,
+          clearFilterPriority: event.priority == null,
+          clearFilterTaskType: event.taskType == null,
         ),
       );
-    } else if (filtered.isEmpty) {
-      emit(const TodoEmpty());
     } else {
       emit(
         TodoLoaded(
@@ -198,6 +192,42 @@ class TodoBloc extends Bloc<TodoEvent, TodoState> {
         ),
       );
     }
+  }
+
+  List<TodoEntity> _applyFilters({
+    bool? isCompleted,
+    String? priority,
+    String? taskType,
+    String searchQuery = '',
+  }) {
+    var filtered = List<TodoEntity>.from(_allTodos);
+
+    if (searchQuery.isNotEmpty) {
+      final query = searchQuery.toLowerCase();
+      filtered = filtered
+          .where(
+            (t) =>
+                t.title.toLowerCase().contains(query) ||
+                (t.description?.toLowerCase().contains(query) ?? false) ||
+                (t.assignedToName?.toLowerCase().contains(query) ?? false),
+          )
+          .toList();
+    }
+    if (isCompleted != null) {
+      filtered =
+          filtered.where((t) => t.isCompleted == isCompleted).toList();
+    }
+    if (priority != null && priority.isNotEmpty) {
+      final target = priority.toLowerCase();
+      filtered = filtered
+          .where((t) => (t.priority ?? '').toLowerCase() == target)
+          .toList();
+    }
+    if (taskType != null && taskType.isNotEmpty) {
+      filtered =
+          filtered.where((t) => t.taskType.value == taskType).toList();
+    }
+    return filtered;
   }
 
   List<TodoEntity> _currentTodos() {
@@ -212,32 +242,12 @@ class TodoBloc extends Bloc<TodoEvent, TodoState> {
   void _emitFilteredState(Emitter<TodoState> emit) {
     final current = state;
     if (current is TodoLoaded) {
-      var filtered = List<TodoEntity>.from(_allTodos);
-      if (current.searchQuery.isNotEmpty) {
-        final query = current.searchQuery.toLowerCase();
-        filtered = filtered
-            .where(
-              (t) =>
-                  t.title.toLowerCase().contains(query) ||
-                  (t.description?.toLowerCase().contains(query) ?? false),
-            )
-            .toList();
-      }
-      if (current.filterCompleted != null) {
-        filtered = filtered
-            .where((t) => t.isCompleted == current.filterCompleted)
-            .toList();
-      }
-      if (current.filterPriority != null) {
-        filtered = filtered
-            .where((t) => t.priority == current.filterPriority)
-            .toList();
-      }
-      if (current.filterTaskType != null) {
-        filtered = filtered
-            .where((t) => t.taskType.value == current.filterTaskType)
-            .toList();
-      }
+      final filtered = _applyFilters(
+        isCompleted: current.filterCompleted,
+        priority: current.filterPriority,
+        taskType: current.filterTaskType,
+        searchQuery: current.searchQuery,
+      );
       if (filtered.isEmpty) {
         emit(const TodoEmpty());
       } else {

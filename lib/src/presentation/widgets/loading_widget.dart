@@ -39,8 +39,7 @@ class _LoadingWidgetState extends State<LoadingWidget>
 
   @override
   Widget build(BuildContext context) {
-    final primary =
-        widget.theme?.primaryColor ?? AppPalette.primary;
+    final primary = widget.theme?.primaryColor ?? AppPalette.primary;
 
     return Center(
       child: Column(
@@ -65,10 +64,10 @@ class _LoadingWidgetState extends State<LoadingWidget>
           Text(
             widget.message ?? 'Loading tasks...',
             style: widget.theme?.subtitleTextStyle ??
-                Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppPalette.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
+                const TextStyle(
+                  color: AppPalette.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
           ),
         ],
       ),

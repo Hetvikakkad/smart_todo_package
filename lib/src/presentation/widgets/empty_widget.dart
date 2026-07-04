@@ -7,9 +7,9 @@ import '../theme/todo_theme_data.dart';
 class EmptyWidget extends StatefulWidget {
   const EmptyWidget({
     super.key,
-    this.title = 'No tasks yet',
-    this.subtitle = 'Tap + to add your first task',
-    this.icon = Icons.task_alt_rounded,
+    this.title = 'Nothing here yet',
+    this.subtitle = 'Create your first task and start flowing',
+    this.icon = Icons.auto_awesome_rounded,
     this.theme,
   });
 
@@ -50,8 +50,7 @@ class _EmptyWidgetState extends State<EmptyWidget>
 
   @override
   Widget build(BuildContext context) {
-    final primary =
-        widget.theme?.primaryColor ?? AppPalette.primary;
+    final primary = widget.theme?.primaryColor ?? AppPalette.primary;
 
     return FadeTransition(
       opacity: _fade,
@@ -72,36 +71,41 @@ class _EmptyWidgetState extends State<EmptyWidget>
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        primary.withValues(alpha: 0.15),
-                        AppPalette.accent.withValues(alpha: 0.08),
+                        primary.withValues(alpha: 0.25),
+                        AppPalette.accent.withValues(alpha: 0.12),
                       ],
                     ),
+                    border: Border.all(color: primary.withValues(alpha: 0.3)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: primary.withValues(alpha: 0.2),
+                        blurRadius: 24,
+                      ),
+                    ],
                   ),
-                  child: Icon(
-                    widget.icon,
-                    size: 56,
-                    color: primary.withValues(alpha: 0.7),
-                  ),
+                  child: Icon(widget.icon, size: 48, color: primary),
                 ),
               ),
               const SizedBox(height: 24),
               Text(
                 widget.title,
                 style: widget.theme?.titleTextStyle ??
-                    Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: AppPalette.textPrimary,
-                        ),
+                    const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 22,
+                      color: AppPalette.textPrimary,
+                    ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 10),
               Text(
                 widget.subtitle,
                 style: widget.theme?.subtitleTextStyle ??
-                    Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppPalette.textSecondary,
-                          height: 1.5,
-                        ),
+                    const TextStyle(
+                      color: AppPalette.textSecondary,
+                      height: 1.5,
+                      fontSize: 14,
+                    ),
                 textAlign: TextAlign.center,
               ),
             ],

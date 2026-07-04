@@ -1,8 +1,9 @@
 name: smart_todo_package
 description: A production-ready, reusable Todo module package for Flutter with Clean Architecture, BLoC, offline support, and full customization.
-version: 1.1.0
-homepage: https://github.com/example/smart_todo_package
-repository: https://github.com/example/smart_todo_package
+version: 1.2.1
+homepage: https://github.com/Hetvikakkad/smart_todo_package
+repository: https://github.com/Hetvikakkad/smart_todo_package
+issue_tracker: https://github.com/Hetvikakkad/smart_todo_package/issues
 
 environment:
   sdk: ^3.0.0

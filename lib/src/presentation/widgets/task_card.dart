@@ -5,7 +5,7 @@ import '../../domain/entities/todo_entity.dart';
 import '../theme/app_palette.dart';
 import '../theme/todo_theme_data.dart';
 
-/// Animated task card with priority accent and completion transitions.
+/// Premium glass-style task card.
 class TaskCard extends StatefulWidget {
   const TaskCard({
     super.key,
@@ -44,7 +44,7 @@ class _TaskCardState extends State<TaskCard> with SingleTickerProviderStateMixin
       vsync: this,
       duration: const Duration(milliseconds: 300),
     );
-    _checkScale = Tween<double>(begin: 1, end: 1.25).animate(
+    _checkScale = Tween<double>(begin: 1, end: 1.2).animate(
       CurvedAnimation(parent: _checkController, curve: Curves.elasticOut),
     );
     if (widget.task.isCompleted) {
@@ -70,8 +70,7 @@ class _TaskCardState extends State<TaskCard> with SingleTickerProviderStateMixin
     super.dispose();
   }
 
-  Color get _primary =>
-      widget.theme?.primaryColor ?? AppPalette.primary;
+  Color get _primary => widget.theme?.primaryColor ?? AppPalette.primary;
 
   Color get _priorityColor => widget.task.priority != null
       ? AppPalette.priorityColor(widget.task.priority!)
@@ -79,62 +78,105 @@ class _TaskCardState extends State<TaskCard> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    final radius = widget.theme?.cardRadius ?? 16.0;
+    final radius = widget.theme?.cardRadius ?? 22.0;
+    final completed = widget.task.isCompleted;
 
     return AnimatedScale(
-      scale: _pressed ? 0.98 : 1,
+      scale: _pressed ? 0.985 : 1,
       duration: const Duration(milliseconds: 120),
       curve: Curves.easeOut,
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AppPalette.cardLight,
+              AppPalette.surfaceElevated,
+            ],
+          ),
+          border: Border.all(
+            color: completed
+                ? AppPalette.cardBorder.withValues(alpha: 0.5)
+                : _priorityColor.withValues(alpha: 0.35),
+          ),
           boxShadow: [
             BoxShadow(
-              color: _priorityColor.withValues(alpha: 0.12),
-              blurRadius: _pressed ? 6 : 14,
-              offset: Offset(0, _pressed ? 2 : 6),
+              color: (completed ? Colors.black : _priorityColor)
+                  .withValues(alpha: completed ? 0.2 : 0.16),
+              blurRadius: _pressed ? 8 : 18,
+              offset: Offset(0, _pressed ? 3 : 8),
             ),
           ],
         ),
         child: Material(
-          color: AppPalette.cardLight,
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(radius),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: widget.onTap,
             onHighlightChanged: (v) => setState(() => _pressed = v),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 350),
-                    curve: Curves.easeOutCubic,
-                    width: 5,
-                    color: widget.task.isCompleted
-                        ? Colors.grey.shade300
-                        : _priorityColor,
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 14, 8, 14),
-                      child: Row(
-                        children: [
-                          ScaleTransition(
-                            scale: _checkScale,
-                            child: _AnimatedCheckButton(
-                              isCompleted: widget.task.isCompleted,
-                              color: _primary,
-                              onTap: widget.onToggle,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(child: _buildContent(context)),
-                          _buildActions(),
-                        ],
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ScaleTransition(
+                        scale: _checkScale,
+                        child: _AnimatedCheckButton(
+                          isCompleted: completed,
+                          color: _priorityColor,
+                          onTap: widget.onToggle,
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(child: _buildContent(context)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      if (widget.visibility.showPriority &&
+                          widget.task.priority != null)
+                        _PriorityChip(priority: widget.task.priority!),
+                      if (widget.visibility.showAssignee &&
+                          widget.task.isAssignedTask &&
+                          widget.task.assignedToName != null) ...[
+                        if (widget.visibility.showPriority &&
+                            widget.task.priority != null)
+                          const SizedBox(width: 8),
+                        _MetaChip(
+                          icon: Icons.person_rounded,
+                          label: widget.task.assignedToName!,
+                          color: AppPalette.accent,
+                        ),
+                      ],
+                      const Spacer(),
+                      if (widget.visibility.showTaskChat &&
+                          widget.onChat != null)
+                        _ActionPill(
+                          icon: Icons.chat_bubble_rounded,
+                          color: AppPalette.accent,
+                          onPressed: widget.onChat!,
+                        ),
+                      if (widget.visibility.showEditTask)
+                        _ActionPill(
+                          icon: Icons.edit_rounded,
+                          color: _primary,
+                          onPressed: widget.onEdit,
+                        ),
+                      if (widget.visibility.showDeleteTask)
+                        _ActionPill(
+                          icon: Icons.delete_rounded,
+                          color: const Color(0xFFFF5C7A),
+                          onPressed: widget.onDelete,
+                        ),
+                    ],
                   ),
                 ],
               ),
@@ -154,14 +196,16 @@ class _TaskCardState extends State<TaskCard> with SingleTickerProviderStateMixin
           style: (widget.theme?.titleTextStyle ??
                   Theme.of(context).textTheme.titleMedium!)
               .copyWith(
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+            letterSpacing: -0.2,
             color: widget.task.isCompleted
-                ? AppPalette.textSecondary
+                ? AppPalette.textMuted
                 : AppPalette.textPrimary,
             decoration: widget.task.isCompleted
                 ? TextDecoration.lineThrough
                 : TextDecoration.none,
-            decorationColor: AppPalette.textSecondary,
+            decorationColor: AppPalette.textMuted,
           ),
           child: Text(widget.task.title),
         ),
@@ -171,10 +215,11 @@ class _TaskCardState extends State<TaskCard> with SingleTickerProviderStateMixin
           Text(
             widget.task.description!,
             style: widget.theme?.subtitleTextStyle ??
-                Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppPalette.textSecondary,
-                      height: 1.4,
-                    ),
+                const TextStyle(
+                  color: AppPalette.textSecondary,
+                  height: 1.4,
+                  fontSize: 13,
+                ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
@@ -187,46 +232,6 @@ class _TaskCardState extends State<TaskCard> with SingleTickerProviderStateMixin
             color: _primary,
           ),
         ],
-        if (widget.visibility.showPriority && widget.task.priority != null) ...[
-          const SizedBox(height: 8),
-          _PriorityChip(priority: widget.task.priority!),
-        ],
-        if (widget.visibility.showAssignee &&
-            widget.task.isAssignedTask &&
-            widget.task.assignedToName != null) ...[
-          const SizedBox(height: 8),
-          _MetaChip(
-            icon: Icons.assignment_ind_outlined,
-            label: widget.task.assignedToName!,
-            color: AppPalette.accent,
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildActions() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (widget.visibility.showTaskChat && widget.onChat != null)
-          _ActionIcon(
-            icon: Icons.chat_bubble_outline_rounded,
-            color: AppPalette.accent,
-            onPressed: widget.onChat!,
-          ),
-        if (widget.visibility.showEditTask)
-          _ActionIcon(
-            icon: Icons.edit_rounded,
-            color: _primary,
-            onPressed: widget.onEdit,
-          ),
-        if (widget.visibility.showDeleteTask)
-          _ActionIcon(
-            icon: Icons.delete_outline_rounded,
-            color: const Color(0xFFEF4444),
-            onPressed: widget.onDelete,
-          ),
       ],
     );
   }
@@ -258,31 +263,32 @@ class _AnimatedCheckButton extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutCubic,
-        width: 28,
-        height: 28,
+        width: 30,
+        height: 30,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: isCompleted ? color : Colors.transparent,
+          gradient: isCompleted
+              ? LinearGradient(colors: [color, color.withValues(alpha: 0.7)])
+              : null,
+          color: isCompleted ? null : Colors.transparent,
           border: Border.all(
-            color: isCompleted ? color : Colors.grey.shade400,
+            color: isCompleted ? color : AppPalette.cardBorder,
             width: 2,
           ),
           boxShadow: isCompleted
               ? [
                   BoxShadow(
-                    color: color.withValues(alpha: 0.35),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+                    color: color.withValues(alpha: 0.4),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
                   ),
                 ]
               : null,
         ),
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 200),
-          transitionBuilder: (child, animation) => ScaleTransition(
-            scale: animation,
-            child: child,
-          ),
+          transitionBuilder: (child, animation) =>
+              ScaleTransition(scale: animation, child: child),
           child: isCompleted
               ? const Icon(
                   Icons.check_rounded,
@@ -297,8 +303,8 @@ class _AnimatedCheckButton extends StatelessWidget {
   }
 }
 
-class _ActionIcon extends StatefulWidget {
-  const _ActionIcon({
+class _ActionPill extends StatelessWidget {
+  const _ActionPill({
     required this.icon,
     required this.color,
     required this.onPressed,
@@ -309,24 +315,19 @@ class _ActionIcon extends StatefulWidget {
   final VoidCallback onPressed;
 
   @override
-  State<_ActionIcon> createState() => _ActionIconState();
-}
-
-class _ActionIconState extends State<_ActionIcon> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedScale(
-        scale: _hovered ? 1.1 : 1,
-        duration: const Duration(milliseconds: 150),
-        child: IconButton(
-          visualDensity: VisualDensity.compact,
-          icon: Icon(widget.icon, size: 20, color: widget.color),
-          onPressed: widget.onPressed,
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: Material(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Icon(icon, size: 16, color: color),
+          ),
         ),
       ),
     );
@@ -349,8 +350,9 @@ class _MetaChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -359,7 +361,11 @@ class _MetaChip extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             label,
-            style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w500),
+            style: TextStyle(
+              fontSize: 11,
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -378,21 +384,16 @@ class _PriorityChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            color.withValues(alpha: 0.15),
-            color.withValues(alpha: 0.05),
-          ],
-        ),
+        color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Text(
         priority.toUpperCase(),
         style: TextStyle(
           fontSize: 10,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.6,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.8,
           color: color,
         ),
       ),

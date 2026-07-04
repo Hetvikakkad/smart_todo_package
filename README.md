@@ -7,14 +7,17 @@ A production-ready, reusable Todo module for Flutter applications.
 - Clean Architecture with BLoC pattern
 - Dependency injection via GetIt
 - Offline-first with Hive storage and auto-sync
-- Fully customizable UI, theme, and feature visibility
+- Animated modern UI with full theme customization
+- Self Task vs Assigned Task support
+- Assign tasks to other people
+- In-task chat between creator and assignee
 - Pub.dev ready
 
 ## Installation
 
 ```yaml
 dependencies:
-  smart_todo_package: ^1.0.0
+  smart_todo_package: ^1.1.0
 ```
 
 ## Usage
@@ -28,14 +31,17 @@ void main() async {
   await TodoPackage.initialize(
     config: TodoConfig(
       baseUrl: 'https://api.example.com',
-      headers: {
-        'Authorization': 'Bearer token',
-      },
-      endpoints: TodoEndpoints(
+      currentUser: const TodoUser(
+        id: 'u1',
+        name: 'Your Name',
+        email: 'you@example.com',
+      ),
+      endpoints: const TodoEndpoints(
         getTasks: '/tasks',
-        createTask: '/tasks/create',
+        createTask: '/tasks',
         updateTask: '/tasks/update',
         deleteTask: '/tasks/delete',
+        getAssignees: '/users',
       ),
     ),
   );
@@ -44,16 +50,22 @@ void main() async {
 }
 
 class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       home: TodoModule(
-        visibility: const TodoVisibility(showFilter: true),
+        visibility: const TodoVisibility(
+          showFilter: true,
+          showTaskTypeTabs: true,
+          showAssignee: true,
+          showTaskChat: true,
+        ),
         theme: const TodoThemeData(primaryColor: Colors.blue),
         callbacks: TodoCallbacks(
           onTaskCreated: (task) => print('Created: ${task.title}'),
         ),
-        taskBuilder: (context, task) => MyCustomTaskCard(task),
       ),
     );
   }
