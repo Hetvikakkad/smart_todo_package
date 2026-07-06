@@ -55,6 +55,28 @@ void main() {
       );
       expect(config.baseUrl, 'https://api.example.com');
       expect(config.enableOfflineSync, isTrue);
+      expect(config.authToken, isNull);
+      expect(config.requireAuth, isFalse);
+    });
+
+    test('supports optional auth token configuration', () {
+      const config = TodoConfig(
+        baseUrl: 'https://api.example.com',
+        currentUser: TodoUser(id: 'u1', name: 'Demo'),
+        authToken: 'my-jwt-token',
+        requireAuth: true,
+        authHeaderName: 'Authorization',
+        authScheme: 'Bearer',
+        endpoints: TodoEndpoints(
+          getTasks: '/tasks',
+          createTask: '/tasks',
+          updateTask: '/tasks/update',
+          deleteTask: '/tasks/delete',
+        ),
+      );
+      expect(config.authToken, 'my-jwt-token');
+      expect(config.requireAuth, isTrue);
+      expect(config.authScheme, 'Bearer');
     });
   });
 }

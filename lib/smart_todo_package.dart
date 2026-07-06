@@ -15,6 +15,7 @@ export 'src/presentation/theme/todo_theme_data.dart';
 import 'src/core/config/todo_config.dart';
 import 'src/core/di/service_locator.dart';
 import 'src/core/helpers/logger.dart';
+import 'src/core/network/api_client.dart';
 
 /// Main package entry point for initialization.
 class TodoPackage {
@@ -35,6 +36,19 @@ class TodoPackage {
     await setupDependencies(config);
     _initialized = true;
     Logger.info('TodoPackage initialized');
+  }
+
+  /// Updates the auth token at runtime (after login or token refresh).
+  ///
+  /// Pass `null` to clear the token.
+  /// Throws if [initialize] has not been called.
+  static void updateAuthToken(String? token) {
+    if (!_initialized || !sl.isRegistered<ApiClient>()) {
+      throw StateError(
+        'TodoPackage not initialized. Call TodoPackage.initialize() first.',
+      );
+    }
+    sl<ApiClient>().updateAuthToken(token);
   }
 
   static Future<void> dispose() async {

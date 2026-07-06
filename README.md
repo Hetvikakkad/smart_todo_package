@@ -11,13 +11,14 @@ A production-ready, reusable Todo module for Flutter applications.
 - Self Task vs Assigned Task support
 - Assign tasks to other people
 - In-task chat between creator and assignee
+- Optional authentication token (Bearer / custom header)
 - Pub.dev ready
 
 ## Installation
 
 ```yaml
 dependencies:
-  smart_todo_package: ^1.1.0
+  smart_todo_package: ^1.2.2
 ```
 
 ## Usage
@@ -48,28 +49,83 @@ void main() async {
 
   runApp(const MyApp());
 }
+```
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+## Optional authentication
 
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      home: TodoModule(
-        visibility: const TodoVisibility(
-          showFilter: true,
-          showTaskTypeTabs: true,
-          showAssignee: true,
-          showTaskChat: true,
-        ),
-        theme: const TodoThemeData(primaryColor: Colors.blue),
-        callbacks: TodoCallbacks(
-          onTaskCreated: (task) => print('Created: ${task.title}'),
-        ),
-      ),
-    );
-  }
-}
+Auth is **optional**. Skip token fields when your API is public.
+
+### Optional token (send when available)
+
+```dart
+await TodoPackage.initialize(
+  config: TodoConfig(
+    baseUrl: 'https://api.example.com',
+    currentUser: const TodoUser(id: 'u1', name: 'You'),
+    authToken: 'your-jwt-token', // optional
+    endpoints: const TodoEndpoints(
+      getTasks: '/tasks',
+      createTask: '/tasks',
+      updateTask: '/tasks/update',
+      deleteTask: '/tasks/delete',
+    ),
+  ),
+);
+```
+
+### Compulsory token (required for every request)
+
+```dart
+await TodoPackage.initialize(
+  config: TodoConfig(
+    baseUrl: 'https://api.example.com',
+    currentUser: const TodoUser(id: 'u1', name: 'You'),
+    authToken: accessToken,
+    requireAuth: true, // fails requests if token is missing
+    endpoints: const TodoEndpoints(
+      getTasks: '/tasks',
+      createTask: '/tasks',
+      updateTask: '/tasks/update',
+      deleteTask: '/tasks/delete',
+    ),
+  ),
+);
+```
+
+### Dynamic token (login / refresh)
+
+```dart
+await TodoPackage.initialize(
+  config: TodoConfig(
+    baseUrl: 'https://api.example.com',
+    currentUser: const TodoUser(id: 'u1', name: 'You'),
+    authTokenProvider: () => AuthService.instance.token,
+    requireAuth: true,
+    endpoints: const TodoEndpoints(
+      getTasks: '/tasks',
+      createTask: '/tasks',
+      updateTask: '/tasks/update',
+      deleteTask: '/tasks/delete',
+    ),
+  ),
+);
+
+// After login or refresh:
+TodoPackage.updateAuthToken(newToken);
+
+// On logout:
+TodoPackage.updateAuthToken(null);
+```
+
+### Custom header / scheme
+
+```dart
+TodoConfig(
+  // ...
+  authToken: 'abc123',
+  authHeaderName: 'X-Api-Key',
+  authScheme: '', // send raw token, no "Bearer " prefix
+)
 ```
 
 ## License

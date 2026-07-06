@@ -8,6 +8,7 @@ import 'api_response.dart';
 /// Generic HTTP client built on Dio.
 class ApiClient {
   ApiClient(this._config) {
+    _runtimeAuthToken = _config.authToken;
     _dio = Dio(
       BaseOptions(
         baseUrl: _config.baseUrl,
@@ -24,6 +25,20 @@ class ApiClient {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
+          final token = _resolveAuthToken();
+          if (token != null && token.isNotEmpty) {
+            options.headers[_config.authHeaderName] = _formatAuthHeader(token);
+          } else if (_config.requireAuth) {
+            return handler.reject(
+              DioException(
+                requestOptions: options,
+                type: DioExceptionType.cancel,
+                error: 'Authentication token is required',
+                message: 'Authentication token is required',
+              ),
+            );
+          }
+
           Logger.debug('REQUEST[${options.method}] => ${options.uri}');
           handler.next(options);
         },
@@ -43,8 +58,38 @@ class ApiClient {
 
   final TodoConfig _config;
   late final Dio _dio;
+  String? _runtimeAuthToken;
 
   TodoConfig get config => _config;
+
+  /// Updates the auth token at runtime (e.g. after login or refresh).
+  ///
+  /// Pass `null` to clear the token.
+  void updateAuthToken(String? token) {
+    _runtimeAuthToken = token;
+    Logger.info(
+      token == null || token.isEmpty
+          ? 'Auth token cleared'
+          : 'Auth token updated',
+    );
+  }
+
+  String? _resolveAuthToken() {
+    final provided = _config.authTokenProvider?.call();
+    if (provided != null && provided.isNotEmpty) {
+      return provided;
+    }
+    if (_runtimeAuthToken != null && _runtimeAuthToken!.isNotEmpty) {
+      return _runtimeAuthToken;
+    }
+    return _config.authToken;
+  }
+
+  String _formatAuthHeader(String token) {
+    final scheme = _config.authScheme.trim();
+    if (scheme.isEmpty) return token;
+    return '$scheme $token';
+  }
 
   /// Performs a GET request.
   Future<ApiResponse<T>> get<T>(

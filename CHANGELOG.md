@@ -1,3 +1,10 @@
+## 1.2.2
+
+- Optional authentication token support (`authToken`, `authTokenProvider`)
+- `requireAuth` for projects where a token is compulsory
+- Runtime token update via `TodoPackage.updateAuthToken`
+- Custom auth header name and scheme (default Bearer)
+
 ## 1.2.1
 
 - Fix priority filter when switching Self/Assigned tabs
